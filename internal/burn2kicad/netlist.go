@@ -42,7 +42,7 @@ func ParseNetlist(r io.Reader) (Netlist, error) {
 	out.DNP = make(map[string]bool)
 
 	components := make(map[string]ComponentRef)
-	netNames := make(map[string]struct{})
+	netIndexes := make(map[string]int)
 	pinNets := make(map[string]string)
 
 	scanner := bufio.NewScanner(r)
@@ -82,12 +82,14 @@ func ParseNetlist(r io.Reader) (Netlist, error) {
 			if err := validateNetName(name); err != nil {
 				return out, fmt.Errorf("netlist line %d: invalid net name %q: %w", lineNumber, name, err)
 			}
-			if _, exists := netNames[name]; exists {
-				return out, fmt.Errorf("netlist line %d: duplicate net %q", lineNumber, name)
-			}
-			netNames[name] = struct{}{}
 
-			net := Net{Name: name}
+			netIndex, exists := netIndexes[name]
+			if !exists {
+				netIndex = len(out.Nets)
+				netIndexes[name] = netIndex
+				out.Nets = append(out.Nets, Net{Name: name})
+			}
+
 			for _, token := range fields[2:] {
 				node, err := parseNetNode(token)
 				if err != nil {
@@ -98,9 +100,8 @@ func ParseNetlist(r io.Reader) (Netlist, error) {
 					return out, fmt.Errorf("netlist line %d: pin %s is already assigned to net %q", lineNumber, key, previousNet)
 				}
 				pinNets[key] = name
-				net.Nodes = append(net.Nodes, node)
+				out.Nets[netIndex].Nodes = append(out.Nets[netIndex].Nodes, node)
 			}
-			out.Nets = append(out.Nets, net)
 
 		case "dnp":
 			if len(fields) != 2 {

@@ -185,6 +185,8 @@ const initNetlist = `# burn2kicad netlist
 #
 #     Every REF used in a net line must be declared by a comp line.
 #     A single REF.PIN can appear in only one net.
+#     The same NET_NAME may appear on multiple net lines; pins are merged into
+#     one schematic net in the order the NET_NAME first appears.
 #
 #     Example:
 #       net GND U1.3 C1.2 D1.2

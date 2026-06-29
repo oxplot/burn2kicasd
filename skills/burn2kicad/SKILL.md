@@ -28,8 +28,42 @@ asset files and a simple textual netlist.
    burn2kicad convert ./input ./kicad-output
    ```
 
-6. If KiCad CLI is available, validate that KiCad can parse the generated
+5. If KiCad CLI is available, validate that KiCad can parse the generated
    schematic by exporting a netlist from `./kicad-output/*.kicad_sch`.
+
+## Netlist sections
+
+Use comments to split a large `netlist.txt` into functional sections. Repeating
+the same `net` name is allowed and burn2kicad merges those lines into one KiCad
+net. Each `REF.PIN` token must still appear only once.
+
+```txt
+# Components
+comp J1 dc-jack
+comp F1 fuse
+comp U1 buck-regulator
+comp L1 inductor
+comp D1 schottky-diode
+comp C1 cap-10uf
+comp C2 cap-22uf
+comp J2 output-header
+
+# Input connector and protection
+net VIN_IN J1.1 F1.1
+net GND J1.2 C1.2
+
+# Regulator input side
+net VIN F1.2 U1.1 C1.1
+net GND U1.3
+
+# Switching stage
+net SW U1.2 L1.1 D1.1
+net GND D1.2
+
+# Output rail
+net VOUT L1.2 C2.1 J2.1
+net GND C2.2 J2.2
+```
 
 ## Notes
 

@@ -1,7 +1,8 @@
 # burn2kicad
 
 `burn2kicad` converts a small component asset directory plus a text netlist into
-a KiCad project.
+a KiCad project. This is an aid for AI agents to work on stripped down design
+without needing to deal with complexities of KiCad's file formats.
 
 ## Installation
 
