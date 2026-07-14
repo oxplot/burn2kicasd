@@ -62,6 +62,11 @@ dnp U1
 	if !strings.Contains(footprint, `"${KIPRJMOD}/models/ti-abc-123/model.step"`) {
 		t.Fatalf("footprint missing project model path:\n%s", footprint)
 	}
+	for _, want := range []string{`(fp_text user "${REFERENCE}"`, `(layer "F.Fab")`} {
+		if !strings.Contains(footprint, want) {
+			t.Fatalf("footprint missing fabrication reference field %q:\n%s", want, footprint)
+		}
+	}
 }
 
 func TestConvertDoesNotOverwriteExistingUserSchematic(t *testing.T) {
@@ -204,6 +209,97 @@ func TestParseSymbolLibraryUsesBodyStyleOnePins(t *testing.T) {
 	pin := pins[0]
 	if pin.Number != "1" || pin.X != 7.62 || pin.Y != 0 || pin.Angle != 180 {
 		t.Fatalf("pin = %#v, want body style 1 coordinates", pin)
+	}
+}
+
+func TestEnsureFabReference(t *testing.T) {
+	tests := []struct {
+		name       string
+		footprint  string
+		wantLayer  string
+		wantMirror bool
+	}{
+		{
+			name:      "adds front reference",
+			footprint: `(footprint "Front" (layer "F.Cu"))`,
+			wantLayer: "F.Fab",
+		},
+		{
+			name: "preserves official KiCad reference",
+			footprint: `(footprint "Official"
+  (layer "F.Cu")
+  (fp_text user "${REFERENCE}" (at 0 0 0) (layer "F.Fab"))
+)`,
+			wantLayer: "F.Fab",
+		},
+		{
+			name: "preserves legacy KiCad reference",
+			footprint: `(footprint "Legacy"
+  (layer "F.Cu")
+  (fp_text user "%R" (at 0 0 0) (layer "F.Fab"))
+)`,
+			wantLayer: "F.Fab",
+		},
+		{
+			name: "preserves Reference property on fabrication layer",
+			footprint: `(footprint "Property"
+  (layer "F.Cu")
+  (property "Reference" "REF**" (at 0 0 0) (layer "F.Fab"))
+)`,
+			wantLayer: "F.Fab",
+		},
+		{
+			name: "reveals hidden reference",
+			footprint: `(footprint "Hidden"
+  (layer "F.Cu")
+  (fp_text user "${REFERENCE}" (at 0 0 0) (layer "F.Fab") (hide yes))
+)`,
+			wantLayer: "F.Fab",
+		},
+		{
+			name:      "uses back fabrication layer for back footprint",
+			footprint: `(footprint "Back" (layer "B.Cu"))`,
+			wantLayer: "B.Fab",
+			wantMirror: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			footprint, err := ParseSExpr([]byte(tt.footprint))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			ensureFabReference(footprint)
+			ensureFabReference(footprint)
+
+			var references []*SExpr
+			for _, text := range footprint.List {
+				if isFootprintReference(text) && footprintTextLayer(text) == tt.wantLayer {
+					references = append(references, text)
+				}
+			}
+			if len(references) != 1 {
+				t.Fatalf("Fab reference count = %d, want 1:\n%s", len(references), FormatSExpr(footprint))
+			}
+			for _, item := range references[0].List {
+				if item.Head() == "hide" || len(item.List) == 0 && item.Atom == "hide" {
+					t.Fatalf("Fab reference is hidden:\n%s", FormatSExpr(footprint))
+				}
+			}
+			effects := references[0].Child("effects")
+			gotMirror := false
+			if effects != nil {
+				if justify := effects.Child("justify"); justify != nil && len(justify.List) >= 2 {
+					value, _ := atomValue(justify.List[1])
+					gotMirror = value == "mirror"
+				}
+			}
+			if gotMirror != tt.wantMirror {
+				t.Fatalf("Fab reference mirrored = %t, want %t:\n%s", gotMirror, tt.wantMirror, FormatSExpr(footprint))
+			}
+		})
 	}
 }
 

@@ -1,12 +1,9 @@
 ---
 name: burn2kicad
-description: Use burn2kicad to scaffold an input directory and convert KiCad-format component assets plus a simple text netlist into a generated KiCad project.
+description: Use burn2kicad to scaffold an input directory, select project-local KiCad component assets, and convert them plus a simple text netlist into a generated KiCad project. Use official KiCad footprints for standard packages and validate fabrication reference designators.
 ---
 
 # burn2kicad
-
-Use this skill when a user wants a small KiCad project generated from component
-asset files and a simple textual netlist.
 
 ## Workflow
 
@@ -22,6 +19,19 @@ asset files and a simple textual netlist.
    component directory containing `symbol.kicad_sym`, `footprint.kicad_mod`,
    and `datasheet.pdf`; add `model.step` when a STEP model is available.
 
+   Select each footprint in this order:
+
+   - For a standard physical package supplied by KiCad, copy the exact
+     `.kicad_mod` from KiCad's installed official footprint libraries into the
+     component directory as `footprint.kicad_mod`. This includes generic SMD
+     resistor/capacitor packages, SOT packages, and other standard footprints.
+     Do not redraw these footprints or replace them with vendor duplicates.
+   - Use a vendor footprint only when the installed KiCad libraries have no
+     exact package match.
+
+   Confirm package dimensions, pitch, pad count, and pin numbering before
+   choosing a standard footprint; similar package names are not interchangeable.
+
 4. Run:
 
    ```sh
@@ -30,6 +40,10 @@ asset files and a simple textual netlist.
 
 5. If KiCad CLI is available, validate that KiCad can parse the generated
    schematic by exporting a netlist from `./kicad-output/*.kicad_sch`.
+
+6. Verify every generated `.kicad_mod` contains a visible dynamic reference
+   designator on `F.Fab` or `B.Fab`. Conversion adds `${REFERENCE}` on the
+   footprint-side Fab layer when a valid visible Fab reference is absent.
 
 ## Netlist sections
 
@@ -67,7 +81,8 @@ net GND C2.2 J2.2
 
 ## Notes
 
-- Prefer vendor or library exports already in KiCad format.
+- Prefer official KiCad library footprints for exact standard packages; prefer
+  vendor exports for nonstandard packages.
 - Do not invent pin numbers. Read them from the KiCad symbol or the datasheet.
 - Reuse the same component directory for repeated references that share one
   part, such as multiple identical capacitors.

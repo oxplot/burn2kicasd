@@ -35,4 +35,7 @@ func TestInitInputCreatesDocumentedScaffoldAndPreservesExistingFiles(t *testing.
 	if !strings.Contains(readme, "Recommended workflow for an AI agent") {
 		t.Fatalf("readme missing AI agent workflow:\n%s", readme)
 	}
+	if !strings.Contains(readme, "official KiCad footprint") {
+		t.Fatalf("readme missing standard footprint policy:\n%s", readme)
+	}
 }

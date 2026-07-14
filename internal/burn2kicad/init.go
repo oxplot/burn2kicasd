@@ -115,11 +115,17 @@ Recommended workflow for an AI agent:
 
 1. Choose a small circuit and list every component reference needed.
 2. For each distinct part, create components/<component-dir>/ with the required
-   files above. Prefer vendor or library exports that are already in KiCad
-   format. Rename/copy the files to the exact names burn2kicad expects.
+   files above. When KiCad's installed standard libraries contain the exact
+   physical package (for example a standard SMD resistor/capacitor or SOT
+   package), copy that official KiCad footprint into the component directory as
+   footprint.kicad_mod. Use vendor footprints only when no exact standard
+   footprint exists. Rename/copy the remaining files to the exact names
+   burn2kicad expects.
 3. Read netlist.txt in this directory and replace the examples with real comp
    and net directives.
 4. Run burn2kicad convert ./input ./kicad-output.
+   The converter ensures every emitted footprint has a visible dynamic
+   reference designator on its front/back fabrication layer.
 5. If KiCad CLI is available, validate the result with:
 
        kicad-cli sch export netlist --format kicadsexpr \
@@ -155,6 +161,11 @@ components/
     datasheet.pdf
 
 Use the directory names in netlist.txt comp lines.
+
+For standard physical packages, copy the exact footprint from KiCad's installed
+official footprint libraries instead of redrawing it or substituting a vendor
+duplicate. burn2kicad copies that file into the generated project-local library
+and ensures it has a visible reference designator on its fabrication layer.
 `
 
 const initNetlist = `# burn2kicad netlist

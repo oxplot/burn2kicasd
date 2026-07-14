@@ -40,4 +40,13 @@ burn2kicad convert --dry-run ./input ./kicad-output
 
 `burn2kicad` writes project-local symbol and footprint library tables, copies
 datasheets and optional STEP models, and generates a schematic containing labeled
-net stubs for the nets in `netlist.txt`.
+net stubs for the nets in `netlist.txt`. During conversion it also ensures every
+project-local footprint contains a visible dynamic reference designator on its
+front or back fabrication layer.
+
+For standard physical packages already supplied by KiCad—such as generic SMD
+resistors and capacitors or SOT packages—copy the exact `.kicad_mod` from the
+installed official KiCad footprint library into the component directory as
+`footprint.kicad_mod`. The converter then copies it into the generated project's
+local footprint library. Use a vendor footprint only when KiCad has no exact
+package match.

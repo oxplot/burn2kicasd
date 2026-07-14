@@ -315,6 +315,7 @@ func addResourceWrites(plan *writePlan, components map[string]*loadedComponent) 
 		plan.writeFile(filepath.Join(plan.outputDir, symbolRel), symbolLibraryFile([]LibrarySymbol{component.Symbol}), 0o644)
 
 		footprintExpr := component.Footprint.Expr.Clone()
+		ensureFabReference(footprintExpr)
 		if component.ModelRel != "" {
 			appendModelIfMissing(footprintExpr, "${KIPRJMOD}/"+component.ModelRel)
 		}

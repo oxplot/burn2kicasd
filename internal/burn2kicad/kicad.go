@@ -258,6 +258,101 @@ func ParseFootprintFile(path string) (Footprint, error) {
 	return Footprint{Name: name, Expr: root}, nil
 }
 
+// ensureFabReference guarantees fabrication outputs identify each placed part.
+// KiCad expands ${REFERENCE} to the concrete board reference (for example C1),
+// and flips front-side library graphics when a footprint is placed on the back.
+func ensureFabReference(footprint *SExpr) {
+	fabLayer := footprintFabLayer(footprint)
+	for _, text := range footprint.List {
+		if isFootprintReference(text) && footprintTextLayer(text) == fabLayer {
+			makeFootprintTextVisible(text)
+			return
+		}
+	}
+
+	effects := List(
+		Atom("effects"),
+		List(
+			Atom("font"),
+			List(Atom("size"), Atom("0.5"), Atom("0.5")),
+			List(Atom("thickness"), Atom("0.08")),
+		),
+	)
+	if fabLayer == "B.Fab" {
+		effects.List = append(effects.List, List(Atom("justify"), Atom("mirror")))
+	}
+	reference := List(
+		Atom("fp_text"),
+		Atom("user"),
+		StringAtom("${REFERENCE}"),
+		List(Atom("at"), Atom("0"), Atom("0"), Atom("0")),
+		List(Atom("layer"), StringAtom(fabLayer)),
+		effects,
+	)
+	insertFootprintGraphic(footprint, reference)
+}
+
+func footprintFabLayer(footprint *SExpr) string {
+	if layer := footprint.Child("layer"); layer != nil && len(layer.List) >= 2 {
+		if value, ok := atomValue(layer.List[1]); ok && strings.HasPrefix(value, "B.") {
+			return "B.Fab"
+		}
+	}
+	return "F.Fab"
+}
+
+func isFootprintReference(text *SExpr) bool {
+	if len(text.List) < 3 {
+		return false
+	}
+	kind, _ := atomValue(text.List[1])
+	value, _ := atomValue(text.List[2])
+	switch text.Head() {
+	case "property":
+		return kind == "Reference"
+	case "fp_text":
+		// KiCad upgrades the legacy %R token to ${REFERENCE}; both are dynamic.
+		return kind == "reference" || (kind == "user" && (value == "${REFERENCE}" || value == "%R"))
+	default:
+		return false
+	}
+}
+
+func footprintTextLayer(text *SExpr) string {
+	layer := text.Child("layer")
+	if layer == nil || len(layer.List) < 2 {
+		return ""
+	}
+	value, _ := atomValue(layer.List[1])
+	return value
+}
+
+func makeFootprintTextVisible(text *SExpr) {
+	visible := text.List[:0]
+	for _, item := range text.List {
+		if item.Head() == "hide" || len(item.List) == 0 && item.Atom == "hide" {
+			continue
+		}
+		visible = append(visible, item)
+	}
+	text.List = visible
+}
+
+func insertFootprintGraphic(footprint, graphic *SExpr) {
+	index := len(footprint.List)
+	for i, item := range footprint.List {
+		head := item.Head()
+		if head == "pad" || head == "zone" || head == "group" || head == "embedded_fonts" || head == "model" {
+			index = i
+			break
+		}
+	}
+
+	footprint.List = append(footprint.List, nil)
+	copy(footprint.List[index+1:], footprint.List[index:])
+	footprint.List[index] = graphic
+}
+
 func appendModelIfMissing(footprint *SExpr, modelPath string) {
 	for _, model := range footprint.Children("model") {
 		if len(model.List) >= 2 {
