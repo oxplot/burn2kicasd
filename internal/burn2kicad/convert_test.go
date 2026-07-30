@@ -2,6 +2,7 @@ package burn2kicad
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -130,6 +131,43 @@ net GND U1.1 U2.1
 	fpTable := readText(t, filepath.Join(output, "fp-lib-table"))
 	if got := strings.Count(fpTable, `(name "ti-abc-123")`); got != 1 {
 		t.Fatalf("fp-lib-table entry count = %d, want 1:\n%s", got, fpTable)
+	}
+	schematic := readText(t, filepath.Join(output, "demo.kicad_sch"))
+	if got := strings.Count(schematic, `(symbol "ti-abc-123:TestSymbol"`); got != 1 {
+		t.Fatalf("cached symbol definition count = %d, want 1:\n%s", got, schematic)
+	}
+}
+
+func TestConvertOutputLoadsInKiCadWhenAvailable(t *testing.T) {
+	kicadCLI, err := exec.LookPath("kicad-cli")
+	if err != nil {
+		t.Skip("kicad-cli is not installed")
+	}
+
+	input := t.TempDir()
+	output := filepath.Join(t.TempDir(), "demo")
+	writeFixtureComponent(t, input, "ti-abc-123")
+	writeText(t, filepath.Join(input, "netlist.txt"), `
+comp U1 ti-abc-123
+comp U2 ti-abc-123
+net GND U1.1 U2.1
+net VDD U1.2 U2.2
+`)
+	if _, err := Convert(t.Context(), Options{
+		InputDir: input, OutputDir: output,
+	}); err != nil {
+		t.Fatalf("Convert() error = %v", err)
+	}
+
+	netlist := filepath.Join(t.TempDir(), "demo.net")
+	command := exec.CommandContext(
+		t.Context(), kicadCLI, "sch", "export", "netlist",
+		"--format", "kicadsexpr", "-o", netlist,
+		filepath.Join(output, "demo.kicad_sch"),
+	)
+	if result, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("generated schematic does not load in KiCad: %v\n%s",
+			err, result)
 	}
 }
 

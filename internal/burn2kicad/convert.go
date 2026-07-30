@@ -381,7 +381,13 @@ func renderSchematic(projectName, rootUUID string, components map[string]*loaded
 	fmt.Fprintf(&b, "\t(paper \"A4\")\n")
 	fmt.Fprintf(&b, "\t(title_block\n\t\t(title %s)\n\t)\n", quote(projectName))
 	fmt.Fprintf(&b, "\t(lib_symbols\n")
+	seenSymbols := make(map[string]bool)
 	for _, component := range orderedComponents(components) {
+		key := component.SymbolLib + ":" + component.Symbol.Name
+		if seenSymbols[key] {
+			continue
+		}
+		seenSymbols[key] = true
 		expr := cachedSymbolExpr(component.SymbolLib, component.Symbol)
 		for line := range strings.SplitSeq(strings.TrimSuffix(string(FormatSExpr(expr)), "\n"), "\n") {
 			fmt.Fprintf(&b, "\t\t%s\n", line)
